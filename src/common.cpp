@@ -1071,7 +1071,7 @@ void print_hexdump(const hexdump_data& hdata, const uint8_t* bytes, size_t lengt
     }
     case hexdump_mode::hm_bytes: {
         for (int i = 0; i < num_cols; i++) {
-            printf("%02X ", (uint32_t)((uint64_t)address + i) & 0xFF);
+            printf("%02X ", (uint32_t)((uint64_t)address + i) & 0x0F);
         }
         printf(" ");
         for (int i = 0; i < num_cols; i++) {
