@@ -630,16 +630,17 @@ static void print_hexdump_dump(dump_processing_context* ctx) {
     const uint64_t alloc_granularity = get_alloc_granularity();
     const size_t num_regions = memory_list->NumberOfMemoryRanges;
     size_t cumulative_offset = 0;
+    const size_t unit = (size_t)(ctx->common.hdata.mode ? ctx->common.hdata.mode : 1); // (mode == 0) means raw bytes
 
     for (ULONG i = 0; i < num_regions; ++i) {
         const MINIDUMP_MEMORY_DESCRIPTOR64& mem_desc = memory_descriptors[i];
         const SIZE_T region_size = static_cast<SIZE_T>(mem_desc.DataSize);
         if (((ULONG64)address >= mem_desc.StartOfMemoryRange) && ((ULONG64)address < (mem_desc.StartOfMemoryRange + region_size))) {
-            size_t bytes_to_read = ctx->common.hdata.num_to_display * ctx->common.hdata.mode;
+            size_t bytes_to_read = ctx->common.hdata.num_to_display * unit;
             const ULONG64 start_offset = (ULONG64)address - mem_desc.StartOfMemoryRange;
             bytes_to_read = _min(bytes_to_read, (region_size - start_offset));
-            ctx->common.hdata.num_to_display = bytes_to_read / ctx->common.hdata.mode;
-            bytes_to_read = ctx->common.hdata.num_to_display * ctx->common.hdata.mode;
+            ctx->common.hdata.num_to_display = bytes_to_read / unit;
+            bytes_to_read = ctx->common.hdata.num_to_display * unit;
 
             const uint64_t rva_offset = memory_list->BaseRva + cumulative_offset + start_offset;           
             uint64_t rva_offset_aligned = rva_offset & ~(alloc_granularity - 1);

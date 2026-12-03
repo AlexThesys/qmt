@@ -124,6 +124,7 @@ enum inspection_mode {
 };
 
 enum hexdump_mode {
+    hm_raw = 0,
     hm_bytes = 1,
     hm_words = 2,
     hm_dwords = 4,

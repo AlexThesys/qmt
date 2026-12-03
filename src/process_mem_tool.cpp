@@ -389,13 +389,14 @@ static void print_hexdump_proc(proc_processing_context* ctx) {
     {
         const char* p = NULL;
         MEMORY_BASIC_INFORMATION info;
+        const size_t unit = (size_t)(ctx->common.hdata.mode ? ctx->common.hdata.mode : 1); // (mode == 0) means raw bytes
         for (p = NULL; VirtualQueryEx(process, p, &info, sizeof(info)) == sizeof(info); p += info.RegionSize) {
             if (info.State == MEM_COMMIT) {
                 const size_t region_size = info.RegionSize;
                 if ((address >= info.BaseAddress) && (address < ((uint8_t*)info.BaseAddress + region_size))) {
-                    bytes_to_read = ctx->common.hdata.num_to_display * ctx->common.hdata.mode;
+                    bytes_to_read = ctx->common.hdata.num_to_display * unit;
                     bytes_to_read = _min(bytes_to_read, (region_size - ptrdiff_t(address - (uint8_t*)info.BaseAddress)));
-                    bytes_to_read = (bytes_to_read / ctx->common.hdata.mode) * ctx->common.hdata.mode;
+                    bytes_to_read = (bytes_to_read / unit) * unit;
                     buffer = (uint8_t*)malloc(bytes_to_read);
                     SIZE_T bytes_read = 0;
                     const BOOL res = ReadProcessMemory(process, address, buffer, bytes_to_read, &bytes_read);
@@ -405,10 +406,10 @@ static void print_hexdump_proc(proc_processing_context* ctx) {
                         return;
                     }
                     if (bytes_to_read == bytes_read) {
-                        ctx->common.hdata.num_to_display = bytes_to_read / ctx->common.hdata.mode;
+                        ctx->common.hdata.num_to_display = bytes_to_read / unit;
                     } else {
-                        ctx->common.hdata.num_to_display = bytes_read / ctx->common.hdata.mode;
-                        bytes_to_read = ctx->common.hdata.num_to_display * ctx->common.hdata.mode;
+                        ctx->common.hdata.num_to_display = bytes_read / unit;
+                        bytes_to_read = ctx->common.hdata.num_to_display * unit;
                     }
 
                     break;

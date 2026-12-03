@@ -412,9 +412,10 @@ void print_help_hexdump_common() {
     puts("xw@<address>:<N>\t - hexdump N words at address");
     puts("xd@<address>:<N>\t - hexdump N dwords at address");
     puts("xq@<address>:<N>\t - hexdump N qwords at address");
+    puts("xr@<address>:<N>\t - hexdump N raw bytes at address");
     puts("* All hexdump commands can have an operation applied to the data.");
-    puts("x(b|w|d|q)@<address>:<N>^<hex-string> - XOR hex-data with a hex-string");
-    puts("x(b|w|d|q)@<address>:<N>&<hex-string> - AND hex-data with a hex-string");
+    puts("x(b|w|d|q|r)@<address>:<N>^<hex-string> - XOR hex-data with a hex-string");
+    puts("x(b|w|d|q|r)@<address>:<N>&<hex-string> - AND hex-data with a hex-string");
 }
 
 void print_help_list_common() {
@@ -722,7 +723,10 @@ input_command parse_command_common(common_processing_context *ctx, search_data_i
         }
         hexdump_mode mode;
         const char* data_size_name = nullptr;
-        if (cmd[1] == 'b') {
+        if (cmd[1] == 'r') {
+            mode = hexdump_mode::hm_raw;
+            data_size_name = "raw";
+        } else if (cmd[1] == 'b') {
             mode = hexdump_mode::hm_bytes;
             data_size_name = "bytes";
         } else if (cmd[1] == 'w') {
@@ -1053,13 +1057,18 @@ void print_match(const search_match* match, const std::vector<mem_snapshot>& mem
 }
 
 void print_hexdump(const hexdump_data& hdata, const uint8_t* bytes, size_t length) {
-    printf("    - offset -      ");
+    if (hdata.mode) printf("    - offset -      ");
     const uint8_t* address = hdata.address;
     const size_t size_bytes = length;
-    const size_t size = size_bytes / hdata.mode;
+    const size_t unit = (size_t)(hdata.mode ? hdata.mode : 1); // (mode == 0) means raw bytes
+    const size_t size = size_bytes / unit;
     constexpr int bytes_in_row = 0x10;
-    const int num_cols = bytes_in_row / hdata.mode;
+    const int num_cols = bytes_in_row / (int)unit;
     switch (hdata.mode) {
+    case hexdump_mode::hm_raw: {
+        fwrite(bytes, 1, size_bytes, stdout);
+        break;
+    }
     case hexdump_mode::hm_bytes: {
         for (int i = 0; i < num_cols; i++) {
             printf("%02X ", (uint32_t)((uint64_t)address + i) & 0xFF);
