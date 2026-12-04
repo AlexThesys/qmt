@@ -17,7 +17,7 @@ static const char* cmd_args[] = { "-h", "--help", "-f", "--show-failed-readings"
                                 "-p", "--process", "-d", "--dump", "-b=", "--blocks=", "-n", "--no-page-caching", "-c", "--clear-standby-list", 
                                 "-s", "--disable-symbols"};
 static constexpr size_t cmd_args_size = _countof(cmd_args) / 2; // given that every option has a long and a short forms
-static const char* program_version = "Version 0.4.0";
+static const char* program_version = "Version 0.4.1";
 static const char* program_name = "Quick Memory Tools";
 
 int g_max_threads = INVALID_THREAD_NUM;
@@ -130,7 +130,7 @@ bool too_many_results(size_t num_lines, bool redirected, bool precise) {
     return !(ch == 'y' || ch == 'Y');
 }
 
-static void parse_input(char* pattern, search_data_info *data, input_type in_type) {
+static void parse_input(char* pattern, search_data_info *data, input_type in_type, bool silent) {
     if ((data->pdata.pattern_len + 1) > MAX_PATTERN_LEN) {
         fprintf(stderr, "Pattern exceeded maximum size of %d. Exiting...\n", MAX_PATTERN_LEN);
         data->type = it_error_type;
@@ -169,7 +169,7 @@ static void parse_input(char* pattern, search_data_info *data, input_type in_typ
         data->pdata.pattern = pattern;
         data->pdata.pattern_len = pattern_len;
 
-        printf("\nSearching for a hex string...");
+        if (!silent) printf("\nSearching for a hex string...");
         break;
     }
     case input_type::it_hex_value : {
@@ -709,7 +709,7 @@ input_command parse_command_common(common_processing_context *ctx, search_data_i
         memcpy(pattern, args, pattern_len);
         data->pdata.pattern_len = (int64_t)pattern_len;
 
-        parse_input(pattern, data, in_type);
+        parse_input(pattern, data, in_type, false);
         if (data->type == it_error_type) {
             fprintf(stderr, "Error parsing the pattern. Does it match the command?\n");
             command = c_continue;
@@ -782,7 +782,7 @@ input_command parse_command_common(common_processing_context *ctx, search_data_i
             data.pdata.pattern_len = arg_len;
             memset(ctx->hdata.hex_op.hex_str, 0, sizeof(ctx->hdata.hex_op.hex_str));
             memcpy(ctx->hdata.hex_op.hex_str, cmd + op_position, arg_len);
-            parse_input((char*)ctx->hdata.hex_op.hex_str, &data, input_type::it_hex_string);
+            parse_input((char*)ctx->hdata.hex_op.hex_str, &data, input_type::it_hex_string, true);
             if (data.type == it_error_type) {
                 fprintf(stderr, "Error parsing the operation hex string.\n");
                 return c_continue;
@@ -1056,8 +1056,9 @@ void print_match(const search_match* match, const std::vector<mem_snapshot>& mem
     printf("\n");
 }
 
-void print_hexdump(const hexdump_data& hdata, const uint8_t* bytes, size_t length) {
-    if (hdata.mode) printf("    - offset -      ");
+void print_hexdump(const hexdump_data& hdata, const uint8_t* bytes, size_t length, bool out_redirect) {
+    const bool dump_raw_bytes = (hdata.mode == hexdump_mode::hm_raw);
+    if (!dump_raw_bytes) printf("    - offset -      ");
     const uint8_t* address = hdata.address;
     const size_t size_bytes = length;
     const size_t unit = (size_t)(hdata.mode ? hdata.mode : 1); // (mode == 0) means raw bytes
@@ -1067,6 +1068,7 @@ void print_hexdump(const hexdump_data& hdata, const uint8_t* bytes, size_t lengt
     switch (hdata.mode) {
     case hexdump_mode::hm_raw: {
         fwrite(bytes, 1, size_bytes, stdout);
+        if (!(dump_raw_bytes && out_redirect)) puts("");
         break;
     }
     case hexdump_mode::hm_bytes: {
@@ -1147,7 +1149,7 @@ void print_hexdump(const hexdump_data& hdata, const uint8_t* bytes, size_t lengt
     default:
         break;
     }
-    puts("");
+    if (!(dump_raw_bytes && out_redirect)) puts("");
 }
 
 static void clear_screen() {
@@ -1165,7 +1167,9 @@ void try_redirect_output_to_file(common_processing_context* ctx) {
         ctx->rdata.file = nullptr;
     }
     if (0 != freopen_s(&ctx->rdata.file, ctx->rdata.filepath, ctx->rdata.append ? "a" : "w", stdout)) {
-        fprintf(stderr, "Failed redirecting the output to the file.\n");
+        fprintf(stderr, "Failed redirecting the output to the file.\n\n");
+        ctx->rdata.file = nullptr;
+        redirect_output_to_stdout(ctx);
         ctx->rdata.redirect = false;
         return;
     }
@@ -1187,6 +1191,7 @@ void redirect_output_to_stdout(common_processing_context* ctx) {
     FILE* console = nullptr;
     if (0 != freopen_s(&console, "CONOUT$", "w", stdout)) {
         fprintf(stderr, "*** Failed redirecting the output to stdout.\n");
+        assert(false);
     }
 }
 

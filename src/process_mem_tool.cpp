@@ -380,12 +380,14 @@ static void print_hexdump_proc(proc_processing_context* ctx) {
 
     HANDLE process = ctx->process;
 
+    const bool strip_decoration = (output_redirected(&ctx->common) && (ctx->common.hdata.mode == hexdump_mode::hm_raw));
     char proc_name[MAX_PATH];
-    if (GetModuleFileNameExA(process, NULL, proc_name, MAX_PATH)) {
+    if (GetModuleFileNameExA(process, NULL, proc_name, MAX_PATH) && !strip_decoration) {
         printf("Process name: %s\n\n", proc_name);
     }
-    puts("\n------------------------------------\n");
-
+    if (!strip_decoration) {
+        puts("\n------------------------------------\n");
+    }
     {
         const char* p = NULL;
         MEMORY_BASIC_INFORMATION info;
@@ -439,7 +441,7 @@ static void print_hexdump_proc(proc_processing_context* ctx) {
         break;
     }
 
-    print_hexdump(ctx->common.hdata, buffer, bytes_to_read);
+    print_hexdump(ctx->common.hdata, buffer, bytes_to_read, output_redirected(&ctx->common));
 
     free(buffer);
 }
@@ -617,7 +619,8 @@ static void execute_command(input_command cmd, proc_processing_context *ctx) {
     case c_print_hexdump :
         try_redirect_output_to_file(&ctx->common);
         print_hexdump_proc(ctx);
-        puts("====================================\n");
+        if (!output_redirected(&ctx->common) || (ctx->common.hdata.mode != hexdump_mode::hm_raw))
+            puts("====================================\n");
         redirect_output_to_stdout(&ctx->common);
         break;
     case c_list_pids:

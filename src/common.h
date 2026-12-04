@@ -272,7 +272,7 @@ void print_help_symbols_common();
 input_command parse_command_common(common_processing_context* ctx, search_data_info* data, char* pattern);
 uint64_t prepare_matches(const common_processing_context *ctx, std::vector<search_match>& matches);
 void print_match(const search_match* match, const std::vector<mem_snapshot>& mem_snapshots);
-void print_hexdump(const hexdump_data& hdata, const uint8_t* bytes, size_t length);
+void print_hexdump(const hexdump_data& hdata, const uint8_t* bytes, size_t length, bool out_redirect);
 void try_redirect_output_to_file(common_processing_context* ctx);
 void redirect_output_to_stdout(common_processing_context* ctx);
 void print_image_info(const common_processing_context* ctx);

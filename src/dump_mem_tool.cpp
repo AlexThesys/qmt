@@ -624,8 +624,10 @@ static void print_hexdump_dump(dump_processing_context* ctx) {
         fprintf(stderr, "Failed to read Memory64ListStream.\n");
         return;
     }
-    puts("\n------------------------------------\n");
-
+    const bool strip_decoration = (output_redirected(&ctx->common) && (ctx->common.hdata.mode == hexdump_mode::hm_raw));
+    if (!strip_decoration) {
+        puts("\n------------------------------------\n");
+    }
     const MINIDUMP_MEMORY_DESCRIPTOR64* memory_descriptors = (MINIDUMP_MEMORY_DESCRIPTOR64*)((char*)(memory_list)+sizeof(MINIDUMP_MEMORY64_LIST));
     const uint64_t alloc_granularity = get_alloc_granularity();
     const size_t num_regions = memory_list->NumberOfMemoryRanges;
@@ -686,7 +688,7 @@ static void print_hexdump_dump(dump_processing_context* ctx) {
         break;
     }
 
-    print_hexdump(ctx->common.hdata, bytes.data(), bytes.size());
+    print_hexdump(ctx->common.hdata, bytes.data(), bytes.size(), output_redirected(&ctx->common));
 }
 
 static void print_help_main() {
@@ -790,7 +792,8 @@ static void execute_command(input_command cmd, dump_processing_context *ctx) {
     case c_print_hexdump:
         try_redirect_output_to_file(&ctx->common);
         print_hexdump_dump(ctx);
-        puts("====================================\n");
+        if (!output_redirected(&ctx->common) || (ctx->common.hdata.mode != hexdump_mode::hm_raw))
+            puts("====================================\n");
         redirect_output_to_stdout(&ctx->common);
         break;
     case c_list_modules:
